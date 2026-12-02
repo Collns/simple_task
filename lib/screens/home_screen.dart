@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app.dart';
 import '../models/task.dart';
 import '../widgets/patterned_background.dart';
+import 'new_task_screen.dart';
 import '../widgets/task_tile.dart';
 
 /// Home screen: lists the tasks added since the app was opened.
@@ -18,12 +19,30 @@ class _HomeScreenState extends State<HomeScreen> {
   /// is closed.
   final List<Task> _tasks = [];
 
+  /// Opens the New Task screen and waits for it to close. If it returns a
+  /// task (Done was tapped with a title), the task is added to the list.
+  /// The back arrow returns null, so nothing is added.
+  Future<void> _openNewTask() async {
+    final task = await Navigator.push<Task>(
+      context,
+      MaterialPageRoute(builder: (context) => const NewTaskScreen()),
+    );
+    if (task != null) {
+      setState(() => _tasks.add(task));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text(SimpleTaskApp.appName)),
       body: PatternedBackground(
         child: _tasks.isEmpty ? const _EmptyState() : _buildTaskList(),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openNewTask,
+        icon: const Icon(Icons.add),
+        label: const Text('New Task'),
       ),
     );
   }
