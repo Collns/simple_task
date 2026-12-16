@@ -1,39 +1,56 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
+import '../data/task_store.dart';
 import '../models/task.dart';
 import '../widgets/patterned_background.dart';
-import 'new_task_screen.dart';
 import '../widgets/task_tile.dart';
+import 'new_task_screen.dart';
 
-/// Home screen: lists the tasks added since the app was opened.
+/// Home screen: lists the tasks saved in the database.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.store});
+
+  final TaskStore store;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  /// The tasks live only in this state, so they are cleared when the app
-  /// is closed.
-  final List<Task> _tasks = [];
+  List<Task> _tasks = [];
+  bool _loading = true;
 
-  /// Opens the New Task screen and waits for it to close. If it returns a
-  /// task (Done was tapped with a title), the task is added to the list.
-  /// The back arrow returns null, so nothing is added.
+  @override
+  void initState() {
+    super.initState();
+    _loadTasks();
+  }
+
+  /// Reads all tasks from the database and shows them.
+  Future<void> _loadTasks() async {
+    final tasks = await widget.store.getTasks();
+    if (!mounted) return;
+    setState(() {
+      _tasks = tasks;
+      _loading = false;
+    });
+  }
+
+  /// Opens the New Task screen. If it returns a task (Done was tapped with
+  /// a title), the task is saved in the database and the list is reloaded.
   Future<void> _openNewTask() async {
     final task = await Navigator.push<Task>(
       context,
       MaterialPageRoute(builder: (context) => const NewTaskScreen()),
     );
-    if (task != null) {
-      setState(() => _tasks.add(task));
-    }
+    if (task == null) return;
+    await widget.store.insert(task);
+    await _loadTasks();
   }
 
-  /// Asks the user to confirm with an AlertDialog, then removes the task.
-  /// Cancel (or tapping outside the dialog) keeps it.
+  /// Asks the user to confirm with an AlertDialog, then deletes the task
+  /// from the database. Cancel (or tapping outside the dialog) keeps it.
   Future<void> _confirmDelete(Task task) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -56,9 +73,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true) return;
 
-    setState(() => _tasks.remove(task));
+    await widget.store.delete(task.id!);
+    await _loadTasks();
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('Deleted "${task.title}".')));
@@ -66,11 +85,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final Widget body;
+    if (_loading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (_tasks.isEmpty) {
+      body = const _EmptyState();
+    } else {
+      body = _buildTaskList();
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text(SimpleTaskApp.appName)),
-      body: PatternedBackground(
-        child: _tasks.isEmpty ? const _EmptyState() : _buildTaskList(),
-      ),
+      body: PatternedBackground(child: body),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openNewTask,
         icon: const Icon(Icons.add),
@@ -85,7 +111,11 @@ class _HomeScreenState extends State<HomeScreen> {
       itemCount: _tasks.length,
       itemBuilder: (context, index) {
         final task = _tasks[index];
-        return TaskTile(task: task, onLongPress: () => _confirmDelete(task));
+        return TaskTile(
+          key: ValueKey(task.id),
+          task: task,
+          onLongPress: () => _confirmDelete(task),
+        );
       },
     );
   }
