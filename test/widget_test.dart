@@ -39,4 +39,29 @@ void main() {
     expect(find.text('Buy milk'), findsOneWidget);
     expect(find.text('No tasks here.'), findsNothing);
   });
+
+  testWidgets('Long-press asks to confirm; Cancel keeps, Delete removes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const SimpleTaskApp());
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Buy milk');
+    await tester.ensureVisible(find.text('Done'));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Buy milk'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Buy milk'), findsOneWidget);
+
+    await tester.longPress(find.text('Buy milk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('No tasks here.'), findsOneWidget);
+  });
 }

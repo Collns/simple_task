@@ -32,6 +32,38 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Asks the user to confirm with an AlertDialog, then removes the task.
+  /// Cancel (or tapping outside the dialog) keeps it.
+  Future<void> _confirmDelete(Task task) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.delete_outline),
+        title: const Text('Delete task?'),
+        content: Text('"${task.title}" will be removed from your list.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _tasks.remove(task));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Deleted "${task.title}".')));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -51,7 +83,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView.builder(
       padding: const EdgeInsets.only(top: 12, bottom: 96),
       itemCount: _tasks.length,
-      itemBuilder: (context, index) => TaskTile(task: _tasks[index]),
+      itemBuilder: (context, index) {
+        final task = _tasks[index];
+        return TaskTile(task: task, onLongPress: () => _confirmDelete(task));
+      },
     );
   }
 }
